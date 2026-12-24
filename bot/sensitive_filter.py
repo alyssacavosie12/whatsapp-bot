@@ -8,6 +8,11 @@ from typing import Final
 
 SENSITIVE_REDACTED_MESSAGE_TYPE: Final = "text_sensitive_redacted"
 
+# Categories with no personal or health detail: a general product question
+# such as "how long does Botox last?". Storage stays redacted, but the AI may
+# answer. Medical-safety and personal-consultation messages are never here.
+AI_SAFE_SENSITIVE_CATEGORIES: Final[frozenset[str]] = frozenset({"aesthetic_service_interest"})
+
 MEDICAL_SAFETY_RE: Final = re.compile(
     r"\b("
     r"pregnan(?:t|cy)|embarazad[ao]s?|embarazo|breastfeeding|lactat(?:e|ing)|lactancia|"

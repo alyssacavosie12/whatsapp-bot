@@ -90,6 +90,12 @@ def _score_entry(entry: FAQEntry, message: str, message_tokens: set[str]) -> int
         keyword = normalize_text(raw_keyword)
         score += _score_keyword_match(message, message_tokens, keyword)
 
+    # Question words only break ties between entries that already matched a
+    # keyword. On their own they are too generic ("does", "much", "botox")
+    # and used to send e.g. "how long does botox last" to the price answer.
+    if score == 0:
+        return 0
+
     score += _score_question_tokens(entry, message_tokens)
 
     return score
