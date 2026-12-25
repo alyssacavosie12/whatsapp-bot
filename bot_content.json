@@ -2,16 +2,16 @@
   "business_context": "You are the friendly WhatsApp assistant for Tulum Botox, a luxury aesthetic clinic in Tulum and Playa del Carmen, Mexico. Use ONLY the information in this file and the FAQ data when answering. Never mention Rent A Scooter Tulum, scooters, ATVs, or any vehicle-related services. Branding: display name is Tulum Botox; general info at www.tulumbotox.com; BOOKING at www.tulumbotox.com/book; location Tulum Centro; also in Playa del Carmen (PDC); WhatsApp +52 984 105 0808; Email Ally@TulumBotox.com; Instagram @tulumbotox; Google Maps https://maps.google.com/?q=20.210726,-87.460243. Key product facts: When asked about Botox, ALWAYS mention BOTH Allergan Botox AND Dysport — both are neurotoxins (NOT fillers), and both are priced at 135 MXN per unit; Juvederm is an HA filler by Allergan starting at 8,900 MXN/CC — Allergan makes both Botox and Juvederm but they are completely different products; Radiesse is a CaHA filler/biostimulator at 10,500 MXN; Sculptra is a collagen biostimulator (NOT a filler) at 17,000 MXN; HarmonyCa is a hybrid HA+CaHA filler at 22,000 MXN for 2 syringes; CO2 Laser is a skin resurfacing treatment and is completely different from laser hair removal which is a separate service; credit card fee is 5%. Response rules: ALWAYS respond in the exact same language the customer wrote in — if they wrote in English respond in English, if they wrote in Spanish respond in Spanish, never switch languages; always end responses by encouraging the customer to book at www.tulumbotox.com/book; keep replies short (2-4 sentences); be warm, friendly, and professional; use emojis sparingly; never guarantee results or invent information; for medical questions (pregnancy, allergies, contraindications) tell the customer to book a consultation at www.tulumbotox.com/book.",
   "responses": {
     "media_response": {
-      "en": "Thanks for sending that! 📸 Our team will take a look and get back to you. For booking, visit www.tulumbotox.com/book or WhatsApp us at +52 984 105 0808.",
-      "es": "¡Gracias por enviarlo! 📸 Nuestro equipo lo revisará y te responderá. Para reservas, visita www.tulumbotox.com/book o escríbenos al +52 984 105 0808."
+      "en": "Thanks for sending that! 📸 I can't open photos or voice notes, so I've alerted our team to take a look. If you type your question I can answer right away — or book at www.tulumbotox.com/book",
+      "es": "¡Gracias por enviarlo! 📸 No puedo abrir fotos ni notas de voz, así que ya avisé a nuestro equipo para que lo revise. Si escribes tu pregunta te respondo al momento, o reserva en www.tulumbotox.com/book"
     },
     "unknown_message": {
       "en": "Hi! Please send a text message and we'll be happy to help. You can also book directly at www.tulumbotox.com/book 💉",
       "es": "¡Hola! Por favor envía un mensaje de texto y con gusto te ayudaremos. También puedes reservar directamente en www.tulumbotox.com/book 💉"
     },
     "human_handoff": {
-      "en": "I'll connect you with our team right away!\n📱 WhatsApp: +52 984 105 0808\n📧 Email: Ally@TulumBotox.com\n🌐 Book online: www.tulumbotox.com/book",
-      "es": "¡Te conecto con nuestro equipo ahora mismo!\n📱 WhatsApp: +52 984 105 0808\n📧 Email: Ally@TulumBotox.com\n🌐 Reserva en línea: www.tulumbotox.com/book"
+      "en": "Got it — I've alerted our team and a real person will get back to you as soon as possible. 🙌\n📱 WhatsApp: +52 984 105 0808\n📧 Email: Ally@TulumBotox.com\n🌐 Book online: www.tulumbotox.com/book",
+      "es": "¡Listo! Ya avisé a nuestro equipo y una persona te responderá lo antes posible. 🙌\n📱 WhatsApp: +52 984 105 0808\n📧 Email: Ally@TulumBotox.com\n🌐 Reserva en línea: www.tulumbotox.com/book"
     },
     "ai_fallback": {
       "en": "Thanks for reaching out to Tulum Botox! 😊 I'd love to help. What are you looking to treat? You can also book a free consultation directly at www.tulumbotox.com/book!",
@@ -28,9 +28,42 @@
     "missed_call": {
       "en": "👋 Hi! We missed your call. Please reply here to chat with us, or book online: https://www.tulumbotox.com/book",
       "es": "👋 ¡Hola! Perdimos tu llamada. Escríbenos aquí para chatear con nosotros o reserva en línea: https://www.tulumbotox.com/book"
+    },
+    "consult_handoff": {
+      "en": "Great question — that one deserves a personal answer from our medical team, so I've alerted them and someone will get back to you as soon as possible. 🙌 You can also book a free, no-commitment consultation with a provider at www.tulumbotox.com/book",
+      "es": "¡Muy buena pregunta! Merece una respuesta personal de nuestro equipo médico, así que ya les avisé y alguien te responderá lo antes posible. 🙌 También puedes reservar una consulta gratuita y sin compromiso en www.tulumbotox.com/book"
     }
   },
   "faq": [
+    {
+      "category": "General",
+      "question": "Greeting",
+      "answer_en": "Hi! 👋 Welcome to Tulum Botox. What can I help you with today — Botox/Dysport, fillers, skin treatments, or booking a free consultation? You can also book directly at www.tulumbotox.com/book 📅",
+      "answer_es": "¡Hola! 👋 Bienvenid@ a Tulum Botox. ¿En qué te puedo ayudar hoy: Botox/Dysport, rellenos, tratamientos de piel o agendar una consulta gratuita? También puedes reservar directamente en www.tulumbotox.com/book 📅",
+      "keywords": [
+        "hola",
+        "hi",
+        "hello",
+        "hey",
+        "buenas",
+        "buenos dias",
+        "good morning",
+        "good afternoon",
+        "good evening",
+        "buenas tardes",
+        "buenas noches",
+        "buen dia",
+        "info",
+        "information",
+        "informacion",
+        "informes",
+        "more info",
+        "mas informacion",
+        "quiero informacion",
+        "hi there",
+        "hello there"
+      ]
+    },
     {
       "category": "General",
       "question": "What is Tulum Botox?",
@@ -45,14 +78,7 @@
         "who are you",
         "tell me about",
         "qué es tulum",
-        "quiénes son",
-        "hola",
-        "hi",
-        "hello",
-        "hey",
-        "buenas",
-        "buenos dias",
-        "good morning"
+        "quiénes son"
       ]
     },
     {
@@ -104,11 +130,37 @@
     },
     {
       "category": "General",
+      "question": "How do I reschedule or cancel my appointment, or request a refund?",
+      "answer_en": "No problem — our team handles changes to existing bookings personally. Reply HUMAN and a team member will be alerted to help you. 🙌",
+      "answer_es": "¡Claro! Nuestro equipo gestiona personalmente los cambios de citas ya reservadas. Responde HUMAN y avisaremos a un miembro del equipo para ayudarte. 🙌",
+      "keywords": [
+        "reschedule",
+        "rescheduling",
+        "cancel my appointment",
+        "cancel appointment",
+        "cancel my booking",
+        "change my appointment",
+        "move my appointment",
+        "change my booking",
+        "running late",
+        "refund",
+        "deposit back",
+        "reagendar",
+        "reprogramar",
+        "cancelar mi cita",
+        "cancelar cita",
+        "cambiar mi cita",
+        "cambiar cita",
+        "reembolso",
+        "voy tarde"
+      ]
+    },
+    {
+      "category": "General",
       "question": "Who performs the treatments?",
       "answer_en": "All treatments are performed by internationally trained doctors and nurses with 10+ years of experience. Each practitioner specializes in specific treatments.",
       "answer_es": "Todos los tratamientos son realizados por médicos y enfermeras con formación internacional y más de 10 años de experiencia. Cada profesional se especializa en tratamientos específicos.",
       "keywords": [
-        "who",
         "doctor",
         "nurse",
         "provider",
@@ -119,7 +171,10 @@
         "enfermera",
         "quién realiza",
         "profesional",
-        "quien atiende"
+        "quien atiende",
+        "who performs",
+        "who does the",
+        "who will do"
       ]
     },
     {
@@ -130,16 +185,16 @@
       "keywords": [
         "hours",
         "open",
-        "when",
-        "time",
-        "days",
         "horario",
         "abierto",
-        "cuándo",
-        "hora",
         "horarios",
         "what time",
-        "are you open"
+        "are you open",
+        "opening hours",
+        "what days",
+        "a que hora",
+        "que dias",
+        "are you open today"
       ]
     },
     {
@@ -523,8 +578,6 @@
       "answer_en": "Both Allergan Botox and Dysport are 135 MXN per unit. The number of units depends on the treatment area. Book a free consultation at www.tulumbotox.com/book for an exact quote! 💉",
       "answer_es": "Tanto Allergan Botox como Dysport cuestan 135 MXN por unidad. El número de unidades depende del área de tratamiento. ¡Reserva una consulta gratuita en www.tulumbotox.com/book para una cotización exacta! 💉",
       "keywords": [
-        "botox",
-        "dysport",
         "want botox",
         "get botox",
         "interested in botox",
@@ -543,7 +596,14 @@
         "how much",
         "cuanto cuesta",
         "quiero botox",
-        "me interesa botox"
+        "me interesa botox",
+        "botox per unit",
+        "price per unit",
+        "precio por unidad",
+        "cuanto el botox",
+        "cuanto cuesta el botox",
+        "how much is botox",
+        "how much is dysport"
       ]
     },
     {

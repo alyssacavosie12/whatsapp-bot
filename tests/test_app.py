@@ -264,7 +264,9 @@ def test_text_message_falls_back_to_ai(content_file, monkeypatch):
     sent = []
 
     monkeypatch.setattr(app_module, "find_best_faq_match", lambda text: None)
-    monkeypatch.setattr(app_module, "get_ai_response", lambda text, sender_name="": "AI answer")
+    monkeypatch.setattr(
+        app_module, "get_ai_response", lambda text, sender_name="", history=None: "AI answer"
+    )
     monkeypatch.setattr(
         app_module, "send_whatsapp_message", lambda to_phone, text: sent.append((to_phone, text))
     )
@@ -317,7 +319,7 @@ def test_sensitive_faq_miss_routes_to_human_without_ai_and_redacts_storage(
     monkeypatch.setattr(
         app_module,
         "get_ai_response",
-        lambda _text, sender_name="": (_ for _ in ()).throw(AssertionError("AI called")),
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("AI called")),
     )
     monkeypatch.setattr(
         app_module,
@@ -376,7 +378,7 @@ def test_aesthetic_faq_miss_routes_to_human_without_ai(content_file, monkeypatch
     monkeypatch.setattr(
         app_module,
         "get_ai_response",
-        lambda _text, sender_name="": (_ for _ in ()).throw(AssertionError("AI called")),
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("AI called")),
     )
     monkeypatch.setattr(
         app_module,
@@ -402,7 +404,7 @@ def test_aesthetic_faq_miss_routes_to_human_without_ai(content_file, monkeypatch
                                     {
                                         "from": "37368826828",
                                         "type": "text",
-                                        "text": {"body": "Tell me about HarmonyCa"},
+                                        "text": {"body": "I want HarmonyCa for my face"},
                                     }
                                 ],
                             }
@@ -416,7 +418,7 @@ def test_aesthetic_faq_miss_routes_to_human_without_ai(content_file, monkeypatch
     assert response.status_code == 200
     assert sent == [("37368826828", "Human EN: A team member will get back to you.")]
     assert stored[0][3] == "text_sensitive_redacted"
-    assert stored[0][4] == ("[sensitive message redacted: category=aesthetic_service_interest]")
+    assert stored[0][4] == ("[sensitive message redacted: category=aesthetic_consultation]")
     assert "HarmonyCa" not in stored[0][4]
 
 
@@ -428,7 +430,7 @@ def test_ai_human_handoff_fallback_does_not_add_disclosure(content_file, monkeyp
     monkeypatch.setattr(
         app_module,
         "get_ai_response",
-        lambda text, sender_name="": "Human EN: A team member will get back to you.",
+        lambda text, sender_name="", history=None: "Human EN: A team member will get back to you.",
     )
     monkeypatch.setattr(
         app_module, "send_whatsapp_message", lambda to_phone, text: sent.append((to_phone, text))
@@ -519,7 +521,13 @@ def test_media_message_uses_media_response(content_file, monkeypatch):
     )
 
     assert response.status_code == 200
-    assert sent == [("37368826828", "Media EN: A team member will review it shortly.")]
+    assert sent == [
+        (
+            "37368826828",
+            "Media EN: A team member will review it shortly.\n\n"
+            "Media ES: Un miembro del equipo lo revisará pronto.",
+        )
+    ]
 
 
 def test_unknown_message_type_uses_unknown_response(content_file, monkeypatch):
@@ -723,3 +731,67 @@ def test_warn_if_graph_api_version_deprecated_silent_on_supported(monkeypatch, c
         whatsapp_client.warn_if_graph_api_version_deprecated()
 
     assert not any("deprecated" in record.message.lower() for record in caplog.records)
+
+
+def test_general_service_question_is_answered_by_ai_with_history(content_file, monkeypatch):
+    """A non-personal product question reaches the AI, with prior turns as context."""
+    from core import conversation
+    from inbox import service as inbox_service
+
+    conversation.reset_local_store()
+    app_module, flask_app = _make_app(monkeypatch)
+    sent = []
+    stored = []
+    ai_calls = []
+
+    def fake_ai(text, sender_name="", history=None):
+        ai_calls.append((text, list(history or [])))
+        return f"AI answer {len(ai_calls)}"
+
+    monkeypatch.setattr(app_module, "find_best_faq_match", lambda text: None)
+    monkeypatch.setattr(app_module, "get_ai_response", fake_ai)
+    monkeypatch.setattr(
+        app_module,
+        "send_whatsapp_message",
+        lambda to_phone, text: sent.append((to_phone, text)),
+    )
+    monkeypatch.setattr(inbox_service, "store_incoming_message", lambda *args: stored.append(args))
+
+    def post(body):
+        return flask_app.test_client().post(
+            "/webhook",
+            json={
+                "entry": [
+                    {
+                        "changes": [
+                            {
+                                "value": {
+                                    "contacts": [{"profile": {"name": "Test User"}}],
+                                    "messages": [
+                                        {
+                                            "from": "37368826829",
+                                            "type": "text",
+                                            "text": {"body": body},
+                                        }
+                                    ],
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+        )
+
+    assert post("How long does HarmonyCa last?").status_code == 200
+    assert post("and the price?").status_code == 200
+
+    assert [call[0] for call in ai_calls] == ["How long does HarmonyCa last?", "and the price?"]
+    assert ai_calls[0][1] == []
+    assert ai_calls[1][1] == [
+        {"role": "user", "content": "How long does HarmonyCa last?"},
+        {"role": "assistant", "content": "AI answer 1"},
+    ]
+    assert sent[0][1].startswith("AI answer 1")
+    # Inbox storage of treatment-related text stays redacted.
+    assert stored[0][3] == "text_sensitive_redacted"
+    conversation.reset_local_store()

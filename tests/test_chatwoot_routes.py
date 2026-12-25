@@ -205,9 +205,7 @@ def test_processor_rejects_unknown_sender(processor_env):
 
 
 def test_processor_silences_opted_out_sender(processor_env, monkeypatch):
-    monkeypatch.setattr(
-        message_processor.inbox_service, "is_opted_out", lambda _phone: True
-    )
+    monkeypatch.setattr(message_processor.inbox_service, "is_opted_out", lambda _phone: True)
     event = _event()
     assert message_processor.process_chatwoot_message(event) == "opted out"
     assert processor_env["sent"] == []
@@ -291,7 +289,7 @@ def test_processor_falls_back_to_ai(processor_env, monkeypatch):
     monkeypatch.setattr(
         message_processor,
         "get_ai_response",
-        lambda _text, _name: "AI ANSWER",
+        lambda _text, _name, history=None: "AI ANSWER",
     )
 
     event = _event(content="something off-topic")

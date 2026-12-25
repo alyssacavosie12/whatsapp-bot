@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from bot import whatsapp_client
 from bot.ai_responder import get_ai_response
@@ -11,10 +11,12 @@ from bot.content_loader import detect_language, get_response
 from bot.faq import find_best_faq_match
 from bot.opt_out_keywords import is_opt_out_request
 from bot.sensitive_filter import (
+    AI_SAFE_SENSITIVE_CATEGORIES,
     SENSITIVE_REDACTED_MESSAGE_TYPE,
     classify_sensitive_message,
     redacted_sensitive_body,
 )
+from core import conversation as conversation_memory
 from core.phone_utils import mask_phone
 from core.sender_id import mask_sender_id, parse_sender_id
 from core.text_utils import sanitize_untrusted_text
@@ -24,6 +26,7 @@ from settings import (
     INCOMING_MESSAGE_LOG_MAX_CHARS,
     LOG_INCOMING_MESSAGES,
     MAX_INCOMING_TEXT_CHARS,
+    NOTIFY_TEAM_ON_MEDIA,
     PRIVACY_NOTICE_URL,
 )
 from webhook.dedup import seen_message
@@ -90,6 +93,52 @@ def with_first_contact_privacy_notice(
         return response_text
 
     return f"{response_text}\n\n{suffix}"
+
+
+def needs_human_handoff(sensitive_category: str | None) -> bool:
+    """Return True when a sensitive message must skip AI and go to the team.
+
+    Medical-safety details and personal consultation requests always go to
+    a human (as promised in the Privacy Notice). General, non-personal
+    service questions ("how long does Botox last?") are safe for the AI.
+    """
+    return bool(sensitive_category) and sensitive_category not in AI_SAFE_SENSITIVE_CATEGORIES
+
+
+def get_sensitive_handoff_response(lang: str) -> str:
+    """Return the reply used when a personal/medical question goes to the team."""
+    return get_response("consult_handoff", lang) or get_response("human_handoff", lang)
+
+
+def get_media_response() -> str:
+    """Return the media acknowledgement in both languages.
+
+    A photo or voice note carries no text to detect the language from, so
+    the customer gets English and Spanish rather than a guess.
+    """
+    english = get_response("media_response", "en")
+    spanish = get_response("media_response", "es")
+    if spanish and spanish != english:
+        return f"{english}\n\n{spanish}"
+    return english
+
+
+def build_media_notification(sender_name: str, sender: object, message_type: str) -> str:
+    """Build a team alert for an inbound photo, voice note, video or file."""
+    from core.sender_id import SenderId
+
+    safe_name = sanitize_sender_name(sender_name) or "unknown"
+    safe_type = sanitize_untrusted_text(message_type, 16) or "media"
+    if isinstance(sender, SenderId) and sender.is_phone:
+        contact = f"Customer phone: +{sender.value}"
+    else:
+        contact = "Customer phone hidden by Meta; reply via WhatsApp Business inbox."
+    return (
+        f"CUSTOMER SENT {safe_type.upper()}\n"
+        f"Customer name: {safe_name}\n"
+        f"{contact}\n"
+        "The bot cannot read media. Please reply to them directly."
+    )
 
 
 def build_handoff_notification(sender_name: str, sender: object) -> str:
@@ -206,6 +255,7 @@ def process_webhook_message(value: dict[str, Any], message: dict[str, Any]) -> s
     if message_type == TEXT_MESSAGE_TYPE:
         opted_out, opt_out_keyword, opt_out_lang = is_opt_out_request(incoming_text)
         if opted_out:
+            conversation_memory.forget(sender_id)
             inbox_service.record_opt_out(
                 sender_id,
                 sender_external_id_type=sender.id_type,
@@ -290,11 +340,13 @@ def process_webhook_message(value: dict[str, Any], message: dict[str, Any]) -> s
 
         faq_answer = find_best_faq_match(incoming_text)
 
+        handed_off = False
         if faq_answer:
             response_text = faq_answer
             logger.info("Responded via FAQ match")
-        elif sensitive_category:
-            response_text = get_response("human_handoff", lang)
+        elif needs_human_handoff(sensitive_category):
+            handed_off = True
+            response_text = get_sensitive_handoff_response(lang)
             whatsapp_client.notify_team(build_handoff_notification(sender_name, sender))
             logger.info(
                 "Sensitive message routed to human handoff: sender=%s category=%s",
@@ -302,11 +354,25 @@ def process_webhook_message(value: dict[str, Any], message: dict[str, Any]) -> s
                 sensitive_category,
             )
         else:
-            response_text = get_ai_response(incoming_text, sender_name)
+            response_text = get_ai_response(
+                incoming_text,
+                sender_name,
+                history=conversation_memory.get_history(sender_id),
+            )
             logger.info("Responded via AI")
 
+        # Remember the exchange so the next message is answered in context.
+        # Personal/medical messages are never kept (Privacy Notice).
+        if not needs_human_handoff(sensitive_category):
+            conversation_memory.remember_exchange(sender_id, incoming_text, response_text)
+
         human_handoff_response = get_response("human_handoff", lang)
-        if BOT_DISCLOSURE and not faq_answer and response_text != human_handoff_response:
+        if (
+            BOT_DISCLOSURE
+            and not faq_answer
+            and not handed_off
+            and response_text != human_handoff_response
+        ):
             response_text += (
                 "\n\n_This is an automated assistant. Reply HUMAN to speak with our team._"
             )
@@ -322,11 +388,15 @@ def process_webhook_message(value: dict[str, Any], message: dict[str, Any]) -> s
         whatsapp_client.send_whatsapp_message(
             sender_id,
             with_first_contact_privacy_notice(
-                get_response("media_response", "en"),
+                get_media_response(),
                 "en",
                 is_first_contact=is_first_contact,
             ),
         )
+        # A photo or voice note is usually a high-intent lead the bot cannot
+        # read, so make sure a human sees it.
+        if NOTIFY_TEAM_ON_MEDIA:
+            whatsapp_client.notify_team(build_media_notification(sender_name, sender, message_type))
     else:
         whatsapp_client.send_whatsapp_message(
             sender_id,
@@ -442,9 +512,11 @@ class WhatsAppReplySink:
     recipient_id: str
 
     def send(self, text: str) -> None:
+        """Send ``text`` to the customer through the Meta Cloud API."""
         whatsapp_client.send_whatsapp_message(self.recipient_id, text)
 
     def notify_team(self, message: str) -> None:
+        """Alert the operations channel."""
         whatsapp_client.notify_team(message)
 
 
@@ -460,9 +532,11 @@ class ChatwootReplySink:
     conversation_id: int | str
 
     def send(self, text: str) -> None:
+        """Send ``text`` to the customer through Chatwoot."""
         chatwoot_client.send_message(self.conversation_id, text)
 
     def notify_team(self, message: str) -> None:
+        """Alert the operations channel."""
         whatsapp_client.notify_team(message)
 
 
@@ -578,7 +652,7 @@ def process_chatwoot_message(event: dict[str, Any]) -> str:
         logger.warning("Rate limit exceeded for Chatwoot sender %s", masked)
         return "rate limited"
 
-    sink = ChatwootReplySink(conversation_id=conversation_id)
+    sink = ChatwootReplySink(conversation_id=cast("int | str", conversation_id))
 
     sender_data = event.get("sender", {})
     raw_sender_name = sender_data.get("name", "") if isinstance(sender_data, dict) else ""
@@ -588,9 +662,7 @@ def process_chatwoot_message(event: dict[str, Any]) -> str:
     content_type = str(event.get("content_type", "") or "")
     is_text = bool(incoming_text) and content_type in ("", "text")
 
-    sensitive_category = (
-        classify_sensitive_message(incoming_text) if is_text else None
-    )
+    sensitive_category = classify_sensitive_message(incoming_text) if is_text else None
     stored_message_type = (
         SENSITIVE_REDACTED_MESSAGE_TYPE
         if sensitive_category
@@ -613,6 +685,7 @@ def process_chatwoot_message(event: dict[str, Any]) -> str:
     if is_text:
         opted_out, opt_out_keyword, opt_out_lang = is_opt_out_request(incoming_text)
         if opted_out:
+            conversation_memory.forget(sender_id)
             inbox_service.record_opt_out(
                 sender_id,
                 sender_external_id_type=sender.id_type,
@@ -674,11 +747,13 @@ def process_chatwoot_message(event: dict[str, Any]) -> str:
 
     faq_answer = find_best_faq_match(incoming_text)
 
+    handed_off = False
     if faq_answer:
         response_text = faq_answer
         logger.info("Chatwoot reply via FAQ match")
-    elif sensitive_category:
-        response_text = get_response("human_handoff", lang)
+    elif needs_human_handoff(sensitive_category):
+        handed_off = True
+        response_text = get_sensitive_handoff_response(lang)
         sink.notify_team(build_handoff_notification(sender_name, sender))
         logger.info(
             "Sensitive Chatwoot message routed to human handoff: sender=%s category=%s",
@@ -686,14 +761,24 @@ def process_chatwoot_message(event: dict[str, Any]) -> str:
             sensitive_category,
         )
     else:
-        response_text = get_ai_response(incoming_text, sender_name)
+        response_text = get_ai_response(
+            incoming_text,
+            sender_name,
+            history=conversation_memory.get_history(sender_id),
+        )
         logger.info("Chatwoot reply via AI")
 
+    if not needs_human_handoff(sensitive_category):
+        conversation_memory.remember_exchange(sender_id, incoming_text, response_text)
+
     human_handoff_response = get_response("human_handoff", lang)
-    if BOT_DISCLOSURE and not faq_answer and response_text != human_handoff_response:
-        response_text += (
-            "\n\n_This is an automated assistant. Reply HUMAN to speak with our team._"
-        )
+    if (
+        BOT_DISCLOSURE
+        and not faq_answer
+        and not handed_off
+        and response_text != human_handoff_response
+    ):
+        response_text += "\n\n_This is an automated assistant. Reply HUMAN to speak with our team._"
 
     response_text = with_first_contact_privacy_notice(
         response_text,

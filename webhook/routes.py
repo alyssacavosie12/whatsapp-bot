@@ -42,13 +42,9 @@ def process_webhook_events(events: Sequence[WebhookEvent]) -> list[str]:
         for kind, value, payload in events:
             try:
                 if kind == EVENT_KIND_MESSAGE:
-                    statuses.append(
-                        message_processor.process_webhook_message(value, payload)
-                    )
+                    statuses.append(message_processor.process_webhook_message(value, payload))
                 elif kind == EVENT_KIND_CALL:
-                    statuses.append(
-                        message_processor.process_call_event(value, payload)
-                    )
+                    statuses.append(message_processor.process_call_event(value, payload))
                 else:
                     logger.warning("Unknown webhook event kind: %s", kind)
                     statuses.append("ok")
@@ -138,10 +134,7 @@ def register_webhook_routes(flask_app: Flask, webhook_rate_limit: RouteDecorator
             (EVENT_KIND_MESSAGE, value, message)
             for value, message in iter_webhook_messages(payload)
         )
-        events.extend(
-            (EVENT_KIND_CALL, value, call)
-            for value, call in iter_webhook_calls(payload)
-        )
+        events.extend((EVENT_KIND_CALL, value, call) for value, call in iter_webhook_calls(payload))
 
         if not events:
             return jsonify({"status": "no messages"}), 200

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Final
+from typing import Any, Final
 
 import requests
 
@@ -13,6 +13,7 @@ from core.sender_id import is_valid_recipient
 from settings import (
     GRAPH_API_VERSION,
     TEAM_NOTIFY_PHONE,
+    TEAM_NOTIFY_WEBHOOK_URL,
     WHATSAPP_MAX_RETRIES,
     WHATSAPP_PHONE_NUMBER_ID,
     WHATSAPP_REQUEST_TIMEOUT_SECONDS,
@@ -67,13 +68,59 @@ def warn_if_graph_api_version_deprecated() -> None:
         )
 
 
+TEAM_WEBHOOK_TIMEOUT_SECONDS: Final = 5.0
+
+
+def _notify_team_webhook(message: str) -> bool:
+    """POST an alert to the team webhook (Slack/Make/Zapier compatible)."""
+    if not TEAM_NOTIFY_WEBHOOK_URL.startswith("https://"):
+        logger.error("TEAM_NOTIFY_WEBHOOK_URL must be an https:// URL; alert not sent")
+        return False
+
+    try:
+        response = requests.post(
+            TEAM_NOTIFY_WEBHOOK_URL,
+            json={"text": message},
+            timeout=TEAM_WEBHOOK_TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as exc:
+        logger.error("Team webhook alert failed: %s", exc.__class__.__name__)
+        return False
+
+    if response.status_code >= 300:
+        logger.error("Team webhook alert failed: status=%s", response.status_code)
+        return False
+
+    return True
+
+
 def notify_team(message: str) -> None:
-    """Send an alert to the team WhatsApp number."""
+    """Send an alert to the team WhatsApp number and/or team webhook.
+
+    A lost alert is a lost lead, so every failure is logged at ERROR level:
+    WhatsApp only delivers free-form messages to a number that has messaged
+    the business in the last 24 hours, which silently drops team alerts
+    unless a webhook is configured as well.
+    """
+    if not TEAM_NOTIFY_PHONE and not TEAM_NOTIFY_WEBHOOK_URL:
+        logger.warning(
+            "Team alert dropped: set TEAM_NOTIFY_PHONE or TEAM_NOTIFY_WEBHOOK_URL "
+            "so handoff requests reach a human"
+        )
+        return
+
+    if TEAM_NOTIFY_WEBHOOK_URL and _notify_team_webhook(message):
+        logger.info("Team notified via webhook")
+
     if TEAM_NOTIFY_PHONE:
-        send_whatsapp_message(TEAM_NOTIFY_PHONE, message)
-        logger.info("Team notified")
-    else:
-        logger.info("TEAM_NOTIFY_PHONE not set; team notification skipped")
+        response = send_whatsapp_message(TEAM_NOTIFY_PHONE, message)
+        if response is not None and response.status_code == 200:
+            logger.info("Team notified")
+        else:
+            logger.error(
+                "Team WhatsApp alert was NOT delivered (the team phone must have "
+                "messaged the bot number within the last 24h)"
+            )
 
 
 def send_whatsapp_message(to_recipient: str, text: str) -> requests.Response | None:
@@ -110,7 +157,7 @@ def send_whatsapp_message(to_recipient: str, text: str) -> requests.Response | N
         "Authorization": f"Bearer {WHATSAPP_TOKEN}",
         "Content-Type": "application/json",
     }
-    payload = {
+    payload: dict[str, Any] = {
         "messaging_product": "whatsapp",
         "to": to_phone,
         "type": "text",

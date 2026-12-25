@@ -291,7 +291,7 @@ def test_sender_name_is_sanitized_for_logs_and_ai(content_file, monkeypatch, cap
     monkeypatch.setattr(app_module, "find_best_faq_match", lambda _text: None)
     monkeypatch.setattr(app_module, "send_whatsapp_message", lambda _to, _text: None)
 
-    def fake_ai(text, sender_name=""):
+    def fake_ai(text, sender_name="", history=None):
         captured["sender_name"] = sender_name
         captured["text"] = text
         return "AI answer"

@@ -94,7 +94,7 @@ RATE_LIMIT_STORAGE_URL: Final = os.getenv("RATE_LIMIT_STORAGE_URL", REDIS_URL).s
 
 ANTHROPIC_API_KEY: Final = os.getenv("ANTHROPIC_API_KEY", "").strip()
 ANTHROPIC_MODEL: Final = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-6").strip()
-ANTHROPIC_MAX_TOKENS: Final = _env_int("ANTHROPIC_MAX_TOKENS", 300)
+ANTHROPIC_MAX_TOKENS: Final = _env_int("ANTHROPIC_MAX_TOKENS", 600)
 ANTHROPIC_TIMEOUT_SECONDS: Final = _env_int("ANTHROPIC_TIMEOUT_SECONDS", 30)
 ANTHROPIC_CIRCUIT_FAILURE_THRESHOLD: Final = _env_int(
     "ANTHROPIC_CIRCUIT_FAILURE_THRESHOLD",
@@ -106,10 +106,23 @@ ANTHROPIC_CIRCUIT_RECOVERY_SECONDS: Final = _env_int(
 )
 
 
+# ─── Conversation memory (AI follow-ups) ─────────────────────
+
+# Number of customer/bot exchanges remembered per sender; 0 disables memory.
+CONVERSATION_MAX_TURNS: Final = _env_int("CONVERSATION_MAX_TURNS", 6)
+CONVERSATION_TTL_SECONDS: Final = _env_int("CONVERSATION_TTL_SECONDS", 6 * 60 * 60)
+
+
 # ─── Bot behavior ────────────────────────────────────────────
 
 BOT_DISCLOSURE: Final = _env_bool("BOT_DISCLOSURE", default=True)
 TEAM_NOTIFY_PHONE: Final = os.getenv("TEAM_NOTIFY_PHONE", "").strip()
+# Optional second alert channel (Slack/Make/Zapier incoming-webhook URL).
+# WhatsApp alerts to TEAM_NOTIFY_PHONE only deliver while that phone has
+# messaged the bot number in the last 24h; a webhook has no such window.
+TEAM_NOTIFY_WEBHOOK_URL: Final = os.getenv("TEAM_NOTIFY_WEBHOOK_URL", "").strip()
+# Alert the team when a customer sends a photo, voice note, video or file.
+NOTIFY_TEAM_ON_MEDIA: Final = _env_bool("NOTIFY_TEAM_ON_MEDIA", default=True)
 PRIVACY_NOTICE_URL: Final = os.getenv(
     "PRIVACY_NOTICE_URL",
     "https://www.tulumbotox.com/privacy",
@@ -177,7 +190,9 @@ INBOX_VIEWER_PASSWORD_HASH: Final = os.getenv("INBOX_VIEWER_PASSWORD_HASH", "").
 # outbound transport the message processor uses.
 
 CHATWOOT_TRANSPORT: Final = _env_bool("CHATWOOT_TRANSPORT", default=False)
-CHATWOOT_BASE_URL: Final = os.getenv("CHATWOOT_BASE_URL", "https://app.chatwoot.com").strip().rstrip("/")
+CHATWOOT_BASE_URL: Final = (
+    os.getenv("CHATWOOT_BASE_URL", "https://app.chatwoot.com").strip().rstrip("/")
+)
 CHATWOOT_ACCOUNT_ID: Final = os.getenv("CHATWOOT_ACCOUNT_ID", "").strip()
 CHATWOOT_INBOX_ID: Final = os.getenv("CHATWOOT_INBOX_ID", "").strip()
 CHATWOOT_API_TOKEN: Final = os.getenv("CHATWOOT_API_TOKEN", "").strip()
