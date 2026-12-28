@@ -131,7 +131,6 @@ def test_call_events_skips_non_dict_value():
     assert list(iter_webhook_calls(payload)) == []
 
 
-
 # ─── webhook/schema.py: each error branch ───────────────────────────
 
 

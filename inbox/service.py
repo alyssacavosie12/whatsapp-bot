@@ -517,6 +517,10 @@ def delete_user_data(
 
     Accepts either an E.164 phone or a BSUID.
     """
+    from core import conversation
+
+    conversation.forget(sender_external_id)
+
     if not inbox_configured():
         raise RuntimeError("Inbox is not configured")
 

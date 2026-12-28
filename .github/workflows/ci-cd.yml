@@ -16,9 +16,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: "pip"
@@ -85,9 +85,9 @@ jobs:
       INBOX_PROOF_SECRET: test_proof_secret_32chars_minimum_len
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: "pip"
@@ -110,9 +110,9 @@ jobs:
             -v
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v5
         with:
-          file: coverage.xml
+          files: coverage.xml
           fail_ci_if_error: false
 
   # ─── JOB 3: Deploy ────────────────────────────────────────────
@@ -120,10 +120,13 @@ jobs:
     name: Deploy to Railway
     runs-on: ubuntu-latest
     needs: [quality, test]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # The bot no longer runs on the Railway service this job targets (its health URL returns 404).
+    # The job stays off until the repository variable RAILWAY_DEPLOY_ENABLED is set to 'true',
+    # so a merge can never push code at a service that is gone.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.RAILWAY_DEPLOY_ENABLED == 'true'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Railway CLI
         run: npm install -g @railway/cli
@@ -144,7 +147,7 @@ jobs:
 
       - name: Notify on failure
         if: failure() && github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             github.rest.issues.createComment({

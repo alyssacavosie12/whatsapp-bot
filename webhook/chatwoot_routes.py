@@ -12,7 +12,6 @@ of the bot's own replies or human-agent activity, not new customer input.
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
 from threading import Thread
 from typing import Any
 
@@ -38,10 +37,7 @@ def _should_process(event: dict[str, Any]) -> bool:
     if event.get("message_type") != CHATWOOT_MESSAGE_TYPE_INCOMING:
         return False
 
-    if event.get("private") is True:
-        return False
-
-    return True
+    return event.get("private") is not True
 
 
 def _run_in_background(event: dict[str, Any]) -> None:

@@ -5,6 +5,8 @@ from __future__ import annotations
 from types import ModuleType
 from typing import Any
 
+_MISSING: Any = object()
+
 
 class AppModuleProxy:
     """Compatibility proxy that routes old app-level patches to new modules."""
@@ -12,6 +14,7 @@ class AppModuleProxy:
     def __init__(self, app_module: ModuleType) -> None:
         object.__setattr__(self, "_app", app_module)
         object.__setattr__(self, "_patch_map", self._build_patch_map())
+        object.__setattr__(self, "_originals", {})
 
     def _build_patch_map(self) -> dict[str, list[tuple[ModuleType, str]]]:
         from bot import message_processor, whatsapp_client
@@ -90,12 +93,41 @@ class AppModuleProxy:
             self, "_patch_map"
         )
         if name in patch_map:
+            originals: dict[str, list[Any]] = object.__getattribute__(self, "_originals")
+            if name not in originals:
+                originals[name] = [
+                    getattr(module, attr, _MISSING) for module, attr in patch_map[name]
+                ]
             for module, attr in patch_map[name]:
                 setattr(module, attr, value)
             return
 
         app_module: ModuleType = object.__getattribute__(self, "_app")
         setattr(app_module, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        """Undo a patch by restoring the originals.
+
+        pytest >= 9.2 undoes ``monkeypatch.setattr`` on instances with
+        ``delattr`` when the attribute is not in the instance ``__dict__``.
+        """
+        patch_map: dict[str, list[tuple[ModuleType, str]]] = object.__getattribute__(
+            self, "_patch_map"
+        )
+        if name in patch_map:
+            originals: dict[str, list[Any]] = object.__getattribute__(self, "_originals")
+            saved = originals.pop(name, None)
+            if saved is not None:
+                for (module, attr), value in zip(patch_map[name], saved, strict=True):
+                    if value is _MISSING:
+                        if hasattr(module, attr):
+                            delattr(module, attr)
+                    else:
+                        setattr(module, attr, value)
+            return
+
+        app_module: ModuleType = object.__getattribute__(self, "_app")
+        delattr(app_module, name)
 
 
 def make_app_modules() -> tuple[AppModuleProxy, Any]:
